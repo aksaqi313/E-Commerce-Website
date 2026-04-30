@@ -1,0 +1,116 @@
+# Running EazyDeals E-Commerce Project via Terminal
+
+The project is a Java/JSP/Servlet web app that cannot run with a single command like Node.js. It needs **Java JDK**, **Apache Tomcat**, and **MySQL** to be installed and configured. This plan gets everything running through the terminal without needing Eclipse.
+
+> [!IMPORTANT]
+> None of Java, Tomcat, or MySQL are currently installed on your machine. Each must be set up before the app can start.
+
+## Proposed Changes
+
+### Step 1 — Install Java 17 JDK
+
+Download and install the Java 17 JDK from Oracle or use WinGet:
+
+```powershell
+winget install Oracle.JDK.17
+```
+
+After install, set environment variables (or restart terminal):
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+java -version   # should print java version "17.x.x"
+```
+
+---
+
+### Step 2 — Install MySQL 8.0 & Import Database
+
+Download MySQL Installer from: https://dev.mysql.com/downloads/installer/
+
+Or install via WinGet:
+```powershell
+winget install Oracle.MySQL
+```
+
+- Set **root password → `root`** during setup (the code uses `root`/`root`)
+- After install, import the project's database via terminal:
+
+```powershell
+mysql -u root -p eazydeals < "d:\E Commerce Website\eazydeals_maven.sql"
+```
+(Enter password `root` when prompted)
+
+---
+
+### Step 3 — Download Apache Tomcat 10.1 (No Install Needed)
+
+```powershell
+# Download the zip
+Invoke-WebRequest -Uri "https://dlcdn.apache.org/tomcat/tomcat-10/v10.1.39/bin/apache-tomcat-10.1.39-windows-x64.zip" -OutFile "D:\tomcat.zip"
+
+# Extract it
+Expand-Archive -Path "D:\tomcat.zip" -DestinationPath "D:\Tomcat"
+```
+
+---
+
+### Step 4 — Fix Broken JAR Paths in [.classpath](file:///d:/E%20Commerce%20Website/.classpath)
+
+#### [MODIFY] [.classpath](file:///d:/E%20Commerce%20Website/.classpath)
+
+The [.classpath](file:///d:/E%20Commerce%20Website/.classpath) currently points to `C:/Users/asus/Downloads/...`. Fix those 3 lines to use the JARs already present in `WEB-INF/lib/`:
+
+```diff
+-<classpathentry kind="lib" path="C:/Users/asus/Downloads/angus-activation-2.0.1.jar"/>
+-<classpathentry kind="lib" path="C:/Users/asus/Downloads/jakarta.activation-api-2.1.2.jar"/>
+-<classpathentry kind="lib" path="C:/Users/asus/Downloads/jakarta.mail-2.0.1.jar"/>
++<classpathentry kind="lib" path="src/main/webapp/WEB-INF/lib/angus-activation-2.0.1.jar"/>
++<classpathentry kind="lib" path="src/main/webapp/WEB-INF/lib/jakarta.activation-api-2.1.2.jar"/>
++<classpathentry kind="lib" path="src/main/webapp/WEB-INF/lib/jakarta.mail-2.0.1.jar"/>
+```
+
+Also update the MySQL connector path (currently `D:/MySql/...`) to be downloaded to a known location.
+
+---
+
+### Step 5 — Compile & Deploy via Terminal
+
+```powershell
+# Set paths (adjust Tomcat path after extraction)
+$TOMCAT = "D:\Tomcat\apache-tomcat-10.1.39"
+$PROJECT = "d:\E Commerce Website"
+
+# Compile Java sources
+javac -cp "$TOMCAT\lib\servlet-api.jar;$PROJECT\src\main\webapp\WEB-INF\lib\*;C:\mysql-connector\mysql-connector-j-8.0.31.jar" `
+  -d "$PROJECT\build\classes" `
+  (Get-ChildItem -Recurse "$PROJECT\src\main\java" -Filter "*.java" | Select-Object -ExpandProperty FullName)
+
+# Deploy webapp to Tomcat
+Copy-Item -Recurse "$PROJECT\src\main\webapp" "$TOMCAT\webapps\eazydeals"
+Copy-Item -Recurse "$PROJECT\build\classes\*" "$TOMCAT\webapps\eazydeals\WEB-INF\classes\"
+
+# Start Tomcat
+& "$TOMCAT\bin\startup.bat"
+```
+
+App will be at: **http://localhost:8080/eazydeals**
+
+---
+
+## Verification Plan
+
+### Manual Verification
+1. After `startup.bat`, open browser → `http://localhost:8080/eazydeals`
+2. You should see the EazyDeals home page with product listings
+3. Register a new user and verify the confirmation email is sent
+4. Add a product to cart, proceed to checkout
+
+### Automated (Terminal check)
+```powershell
+# Verify Tomcat is running
+netstat -ano | findstr :8080
+
+# Verify MySQL is running
+netstat -ano | findstr :3306
+```
